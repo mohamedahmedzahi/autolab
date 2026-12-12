@@ -220,6 +220,35 @@ console.log('— SOUFFLERIE (DS 18 mai 2018) —');
   check('mG = 18,6 dB (±0,6)', Math.abs(mG - 18.6) <= 0.6, String(mG));
 }
 
+console.log('— SOUFFLERIE F5 : le retard est simulé DANS la boucle (Phase 5) —');
+{
+  const e = etudeSys(soufflerie, { ...soufflerie.defaults });
+  const txt = allText(e);
+  check(
+    'pill II : « simulé en temporel » + « DANS la boucle » (l\'ancien « non simulé » a disparu)',
+    txt.includes('simulé en temporel') && txt.includes('DANS la boucle') && !txt.includes('non simulé'),
+    txt.slice(0, 60),
+  );
+  const pts = plotBlocks(e, 'II')[0].series[0].pts;
+  check(
+    'indicielle DDE : sortie plate pendant Tr = 1 s (la mesure arrive retardée)',
+    pts.filter((p) => p.x < 0.99).every((p) => Math.abs(p.y) < 1e-9),
+    `premier non nul : x = ${pts.find((p) => Math.abs(p.y) > 1e-9)?.x ?? '—'}`,
+  );
+  const tail = pts.slice(Math.floor(pts.length * 0.9));
+  check(
+    'indicielle DDE : s(∞) = k/(1+k) = 0,5 (erreur εp = 1/(1+k)) — la boucle réelle converge',
+    tail.every((p) => Math.abs(p.y - 0.5) < 0.01),
+    `fin ${tail[tail.length - 1]?.y}`,
+  );
+  const e10k = etudeSys(soufflerie, { ...soufflerie.defaults, k: 10000 });
+  check(
+    'k = 10 000 ≫ k_crit ≈ 8,5 : l\'étude voit l\'instabilité (badge « instable » + divergence)',
+    e10k.badges.some((b) => b.text.includes('instable')) && allText(e10k).includes('divergente'),
+    e10k.badges.map((b) => b.text).join(' | '),
+  );
+}
+
 console.log('— CAPSULEUSE (DS 9 juillet 2020) —');
 {
   const e = etudeSys(capsuleuse, { ...capsuleuse.defaults });

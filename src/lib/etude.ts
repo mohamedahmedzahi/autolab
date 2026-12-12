@@ -14,6 +14,7 @@ import { freqResponse, bodeAsymptotic, margins, unwrapDeg, solveKFor } from './e
 import type { FreqPoint, Margins } from './engine/freq';
 import { routhTable, closedLoopDen, criticalK } from './engine/routh';
 import { simulateStep, metrics2nd } from './engine/time';
+import { closedLoopStepAuto } from './engine/loopsim';
 import type { Point } from './engine/time';
 import { erreurTable } from './engine/errors';
 import { blackAbaque } from './engine/black';
@@ -201,8 +202,19 @@ function epOf(g: TF): string {
   return e === null ? '∞' : n(e, 4);
 }
 
-/** Performations numériques communes (t_r 5 %, D %, valeur finale). */
-function perfOf(T: TF): { pts: Point[]; perf: NumPerf; tMax: number } {
+/**
+ * Performances numériques de la boucle fermée — EXACTES retard compris (F5).
+ * G.delay > 0 ⟹ simulation DDE (le retard est DANS la boucle, cf. loopsim.ts :
+ * plate pendant Tr, puis dynamique réelle — oscillations et divergence au-delà
+ * du gain critique deviennent visibles) ; sinon chemin polynomial historique
+ * inchangé (T = G.feedback(), RK4).
+ */
+function perfOfBoucle(Gbo: TF): { pts: Point[]; perf: NumPerf; tMax: number; stable: boolean } {
+  if (Gbo.delay > 0) {
+    const sim = closedLoopStepAuto(Gbo, 1, 1200);
+    return { pts: sim.pts, perf: numericPerf(sim.pts), tMax: sim.tMax, stable: sim.stable };
+  }
+  const T = Gbo.feedback();
   const poles = T.poles;
   const stable = poles.every((p) => p.re < 1e-9);
   const maxRe = Math.max(...poles.map((p) => p.re), 0);
@@ -212,7 +224,7 @@ function perfOf(T: TF): { pts: Point[]; perf: NumPerf; tMax: number } {
     ? Math.min(Math.max(5 * tauDom, 2), 80)
     : Math.min(Math.max(3 / maxRe, 1), 20);
   const pts = simulateStep(T, tMax, 1200);
-  return { pts, perf: numericPerf(pts), tMax };
+  return { pts, perf: numericPerf(pts), tMax, stable };
 }
 
 /** Symbole d'appréciation (✓ / ⚠ / ✗) façon copie corrigée. */
@@ -234,7 +246,9 @@ export function genererEtude(o: EtudeOptions): Etude {
   const T = G.feedback();
   const T0 = corrActif ? G0.feedback() : T;
   const poles = T.poles;
-  const stableBF = poles.every((p) => p.re < 1e-9);
+  // F5 : avec retard, les pôles polynomiaux de T = G/(1+G) ne voient PAS la
+  // boucle réelle — la stabilité se juge sur la simulation DDE exacte.
+  const stableBF = G.delay > 0 ? closedLoopStepAuto(G, 1, 1200).stable : poles.every((p) => p.re < 1e-9);
   const alpha = G.classe;
   const Kstat = gainStatique(G);
 
@@ -253,7 +267,7 @@ export function genererEtude(o: EtudeOptions): Etude {
         : { tone: 'warn', text: `Scénario pédagogique — ${sys.source}` },
     );
   } else {
-    badges.push({ tone: 'muted', text: 'FTBO composée dans le Studio 2D' });
+    badges.push({ tone: 'muted', text: 'FTBO composée dans le Studio FTBO' });
   }
   badges.push({ tone: 'accent', text: `Classe ${alpha}` });
   if (G.delay > 0) badges.push({ tone: 'warn', text: `Retard Tr = ${n(G.delay, 2)} s` });
@@ -286,7 +300,7 @@ export function genererEtude(o: EtudeOptions): Etude {
       kind: 'p',
       text: modeSysteme
         ? sys.description[0]
-        : "La FTBO étudiée est celle composée dans le Studio 2D avec les briques du cours (gain, 1/p, 1/(1+τp), 1+τp, 2ᵉ ordre, retard). L'étude ci-dessous s'applique à la boucle fermée à retour unitaire T = G/(1+G).",
+        : "La FTBO étudiée est celle composée dans le Studio FTBO avec les briques du cours (gain, 1/p, 1/(1+τp), 1+τp, 2ᵉ ordre, retard). L'étude ci-dessous s'applique à la boucle fermée à retour unitaire T = G/(1+G).",
     });
     if (modeSysteme && sys.equations.length) {
       blocks.push({ kind: 'kv', caption: 'Équations du système', rows: sys.equations.map((e) => ({ k: e.label, v: e.eq })) });
@@ -359,8 +373,12 @@ export function genererEtude(o: EtudeOptions): Etude {
       kind: 'pill',
       tone: stableBF ? 'good' : 'bad',
       text: stableBF
-        ? `FTBF stable : tous les pôles sont à partie réelle négative`
-        : `FTBF instable : ${poles.filter((p) => p.re >= 1e-9).length} pôle(s) à partie réelle positive ou nulle`,
+        ? G.delay > 0
+          ? `FTBF stable : boucle réelle simulée avec le retard Tr = ${n(G.delay, 2)} s DANS la boucle (DDE — le revers le confirme)`
+          : `FTBF stable : tous les pôles sont à partie réelle négative`
+        : G.delay > 0
+          ? `FTBF instable : le retard DANS la boucle fait croître l'oscillation (les pôles polynomiaux ignorent le retard — critère de Nyquist)`
+          : `FTBF instable : ${poles.filter((p) => p.re >= 1e-9).length} pôle(s) à partie réelle positive ou nulle`,
     });
     sections.push({ num: 'I', title: 'Modélisation — FTBO, FTBF et pôles', blocks });
   }
@@ -368,7 +386,7 @@ export function genererEtude(o: EtudeOptions): Etude {
   /* ================= II. Réponse indicielle ================= */
   {
     const blocks: EtudeBlock[] = [];
-    const { pts, perf, tMax } = perfOf(T);
+    const { pts, perf, tMax } = perfOfBoucle(G);
     const c2 = T.canonical2();
     const met = c2 && stableBF ? metrics2nd(c2.K, c2.m, c2.w0) : null;
     const regimeTxt = met
@@ -377,13 +395,15 @@ export function genererEtude(o: EtudeOptions): Etude {
         : met.regime === 'critique'
           ? `Critique (m = ${n(c2!.m, 3)} = 1)`
           : `Apériodique (m = ${n(c2!.m, 3)} > 1)`
-      : 'Système d’ordre > 2 — lecture numérique (RK4)';
+      : G.delay > 0
+        ? `Retard DANS la boucle — lecture numérique (DDE exacte, retard compris)`
+        : 'Système d’ordre > 2 — lecture numérique (RK4)';
 
     if (G.delay > 0) {
       blocks.push({
         kind: 'pill',
-        tone: 'warn',
-        text: `Retard e^(−Tr·p) non simulé en temporel : la courbe est tracée sans le retard (l'étude harmonique en tient compte)`,
+        tone: 'good',
+        text: `Retard e^(−Tr·p) simulé en temporel DANS la boucle (DDE exacte) : la courbe est plate pendant Tr = ${n(G.delay, 2)} s puis montre la dynamique réelle — l'instabilité au-delà du gain critique devient visible`,
       });
     }
 
@@ -407,7 +427,7 @@ export function genererEtude(o: EtudeOptions): Etude {
     blocks.push({
       kind: 'plot',
       plot: {
-        caption: `Réponse indicielle s(t) — échelon unitaire, t ∈ [0 ; ${n(tMax, 2)}] s (RK4, moteur AutoLab)`,
+        caption: `Réponse indicielle s(t) — échelon unitaire, t ∈ [0 ; ${n(tMax, 2)}] s (${G.delay > 0 ? 'DDE, retard dans la boucle' : 'RK4'}, moteur AutoLab)`,
         width: 720,
         height: 290,
         xMin: 0,
@@ -821,8 +841,8 @@ export function genererEtude(o: EtudeOptions): Etude {
     const blocks: EtudeBlock[] = [];
     if (corrActif) {
       const alpha0 = G0.classe;
-      const per0 = perfOf(T0);
-      const per1 = perfOf(T);
+      const per0 = perfOfBoucle(G0);
+      const per1 = perfOfBoucle(G);
       const [wMin0, wMax0] = autoRange(G0);
       const marg0: Margins = margins(G0, wMin0 / 1.5, wMax0 * 1.5, 8000);
       const c2T0 = T0.canonical2();
@@ -934,7 +954,7 @@ export function genererEtude(o: EtudeOptions): Etude {
   /* ================= VII. Synthèse ================= */
   {
     const blocks: EtudeBlock[] = [];
-    const perf7 = perfOf(T);
+    const perf7 = perfOfBoucle(G);
     const Dnum = perf7.perf.Dpct;
     const routhData = (() => {
       if (G.delay > 0) return null;
@@ -986,7 +1006,7 @@ export function genererEtude(o: EtudeOptions): Etude {
   return {
     title: modeSysteme ? `Étude complète — ${sys.name}` : 'Étude complète — FTBO du Studio',
     subtitle: modeSysteme ? sys.tagline : 'FTBO composée avec les briques du cours',
-    source: modeSysteme ? sys.source : 'Studio 2D — briques du cours',
+    source: modeSysteme ? sys.source : 'Studio FTBO — briques du cours',
     date: o.date ?? new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }),
     badges,
     donnees,
