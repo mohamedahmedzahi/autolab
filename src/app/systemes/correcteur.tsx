@@ -11,6 +11,7 @@
 import { useMemo, useState } from 'react';
 import { TF } from '@/lib/engine/tf';
 import { simulateStep } from '@/lib/engine/time';
+import { closedLoopStepAuto } from '@/lib/engine/loopsim';
 import { freqResponse, margins, solveKFor } from '@/lib/engine/freq';
 import type { KSolveTarget } from '@/lib/engine/freq';
 import { autoRange, numericPerf } from '@/lib/studio';
@@ -164,7 +165,7 @@ function NumInput(props: { value: number; onChange: (v: number) => void; step?: 
   );
 }
 
-/* ---------- métriques d'une FTBF ---------- */
+/* ---------- métriques d'une FTBF — EXACTES retard compris (F5) ---------- */
 
 interface StepMetrics {
   stable: boolean;
@@ -173,7 +174,21 @@ interface StepMetrics {
   tr5: number | null;
 }
 
-function stepMetrics(T: TF): { m: StepMetrics; pts: { t: number; y: number }[]; tMax: number } {
+function stepMetricsBoucle(Gbo: TF): { m: StepMetrics; pts: { t: number; y: number }[]; tMax: number } {
+  if (Gbo.delay > 0) {
+    // F5 : le retard est DANS la boucle — T = G/(1+G) n'est pas rationnelle.
+    // On simule la vraie boucle (DDE) au lieu du ratio polynomial + retard de
+    // sortie : les oscillations et l'instabilité au-delà du gain critique
+    // deviennent visibles (soufflerie : k_crit ≈ 8,5).
+    const sim = closedLoopStepAuto(Gbo, 1, 1400);
+    const perf = numericPerf(sim.pts);
+    return {
+      m: { stable: sim.stable, yFinal: perf.yFinal, Dpct: perf.Dpct, tr5: perf.tr5 },
+      pts: sim.pts,
+      tMax: sim.tMax,
+    };
+  }
+  const T = Gbo.feedback();
   const poles = T.poles;
   const stable = poles.every((p) => p.re < 1e-9);
   const taus = poles.filter((p) => p.re < -1e-9).map((p) => 1 / Math.abs(p.re));
@@ -240,9 +255,10 @@ export function CorrecteurTab({
   const structPI = useMemo(() => eligiblePI(G), [G]);
   const structPD = useMemo(() => eligiblePD(G), [G]);
 
-  // avant / après
-  const av = useMemo(() => stepMetrics(G.feedback()), [G]);
-  const ap = useMemo(() => (C ? stepMetrics(Gc.feedback()) : av), [C, Gc, av]);
+  // avant / après — la FTBO (et non la FTBF) alimente les métriques : c'est
+  // elle qui porte le retard (F5)
+  const av = useMemo(() => stepMetricsBoucle(G), [G]);
+  const ap = useMemo(() => (C ? stepMetricsBoucle(Gc) : av), [C, Gc, av]);
   const mAv = useMemo(() => {
     const [a, b] = autoRange(G);
     return margins(G, a / 1.5, b * 1.5, 6000);
@@ -374,7 +390,7 @@ export function CorrecteurTab({
     let verif = '';
     const L = TF.K(k).series(G);
     if (target === 'd') {
-      const dm = stepMetrics(L.feedback()).m;
+      const dm = stepMetricsBoucle(L).m;
       verif = `D% mesuré = ${dm.Dpct === null ? '—' : `${fmtFr(dm.Dpct, 1)} %`}`;
     } else {
       const [a2, b2] = autoRange(G);
