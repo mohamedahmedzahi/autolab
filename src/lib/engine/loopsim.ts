@@ -58,8 +58,8 @@ function fastestPole(tf: TF): number {
 /**
  * Réponse indicielle de la boucle fermée à retour unitaire T = G/(1+G),
  * EXACTE retard compris : DDE (le retard est dans la boucle), sortie
- * mesurée y(t) = z(t − Tr) — plate pendant Tr, puis dynamique réelle de la
- * boucle (oscillations, instabilité à fort k : tout y est).
+ * mesurée y(t) = z(t − Tr) — plate pendant Tr, puis dynamique réelle de
+ * la boucle (oscillations, instabilité à fort k : tout y est).
  * Tr = 0 → simulateStep(G.feedback()) (chemin polynomial inchangé).
  */
 export function simulateClosedLoopStep(G: TF, tMax: number, n = 1600, E = 1): Point[] {
