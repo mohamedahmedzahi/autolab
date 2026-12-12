@@ -14,8 +14,9 @@
  *   z = [G₀ · m]                  (partie rationnelle, forme compagne)
  *   y(t) = z(t − Tr)              (sortie mesurée = capteur en bout de veine)
  * On voit alors exactement : le plat pendant Tr, la montée, les
- * oscillations, et la divergence quand k dépasse k_crit (≈ 11,8 pour la
- * soufflerie du DS 2018) — tout ce qu'un soufflerie réelle fait.
+ * oscillations, et la divergence quand k dépasse k_crit (soufflerie du DS
+ * 2018 : k_crit = 10^(mG/20) ≈ 8,5 par Nyquist, ω_π ≈ 1,69 rad/s — cf.
+ * engine-tests, bloc F5) — tout ce qu'une soufflerie réelle fait.
  *
  * Sans retard (Tr = 0), tout retombe sur le chemin polynomial habituel
  * (T = G.feedback(), RK4 direct) — comportement inchangé pour les 7 autres
@@ -57,8 +58,8 @@ function fastestPole(tf: TF): number {
 /**
  * Réponse indicielle de la boucle fermée à retour unitaire T = G/(1+G),
  * EXACTE retard compris : DDE (le retard est dans la boucle), sortie
- * mesurée y(t) = z(t − Tr) — plate pendant Tr, puis dynamique réelle de
- * la boucle (oscillations, instabilité à fort k : tout y est).
+ * mesurée y(t) = z(t − Tr) — plate pendant Tr, puis dynamique réelle de la
+ * boucle (oscillations, instabilité à fort k : tout y est).
  * Tr = 0 → simulateStep(G.feedback()) (chemin polynomial inchangé).
  */
 export function simulateClosedLoopStep(G: TF, tMax: number, n = 1600, E = 1): Point[] {

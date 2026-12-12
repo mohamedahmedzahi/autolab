@@ -121,9 +121,13 @@ export function bodeAsymptotic(tf: TF, wMin = 1e-3, wMax = 1e4): BodeAsymptotic 
   const segments: AsymSegment[] = [];
   let slope = -20 * alpha;
   let startW = wMin;
-  let startDB = dB(kEff) + slope * Math.log10(wMin / w0ref);
-  // Pour α=0, ancrer directement sur le gain statique
-  if (alpha === 0) startDB = dB(kEff);
+  // La droite |H| ≈ K_eff/ω^α passe par (ω = 1 ; K_eff) :
+  // dB(ω) = dB(K_eff) + slope·log10(ω). (α = 0 ⟹ slope = 0 : ancrage direct
+  // sur le gain statique — comportement inchangé.) Auparavant la droite était
+  // ancrée sur (w0ref ; K_eff) au lieu de (w0ref ; |H(jw0ref)|) : pour α ≥ 1
+  // elle partait 20α·log10(1/w0ref) dB trop bas (ex. classe 1, cassure à 2 :
+  // −14 dB) — corrigé (Phase 5, bloc F1 des engine-tests).
+  let startDB = dB(kEff) + slope * Math.log10(wMin);
 
   for (const ev of events) {
     if (ev.w <= wMin) {
