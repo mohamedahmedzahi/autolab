@@ -4,7 +4,7 @@
 
 **Simulateur interactif d'Automatique Continue** — fidèle au cours de Pr. Chatti (INSAT)
 
-`Next.js 16` · `React 19` · `TypeScript` · `Three.js` · moteur mathématique **sans dépendance** · **476 tests ✔**
+`Next.js 16` · `React 19` · `TypeScript` · `Three.js` · moteur mathématique **sans dépendance** · **566 tests ✔**
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fmohamedahmedzahi-ai%2Fautolab)
 
@@ -37,6 +37,16 @@ périmètre des logiciels de TP type **D_Syn** (FT, correcteurs, courbes) et va 
   des valeurs préchargées : le panneau suit le soleil, l'antenne pointe le satellite, le radar
   poursuit le missile, la barre du navire reste déviée en régime établi (l'erreur de cap de
   classe 0 se voit physiquement)…
+- **Schéma 2D animé** (onglet « 2D ▶ ») : 8 scènes Canvas calculées — la FTBF **exacte avec
+  retard** (DDE) anime la veine de la soufflerie, la capsuleuse, l'antenne… même physique
+  que la 3D, sur un schéma de cours.
+- **Boucle fermée EXACTE avec retard de transport** (`loopsim.ts`) : le retard est **dans la
+  boucle** (équation différentielle à retard, RK4 + historique) — la soufflerie montre son
+  vrai gain critique k_crit ≈ 8,5 (Nyquist, ω_π ≈ 1,69 rad/s) et diverge visiblement à
+  k = 10 000, là où l'ancien « ratio polynomial + retard de sortie » restait immobile.
+- **Saisie libre des paramètres** : chaque glissière accepte une valeur directe même **hors
+  plage** (ex. k = 10 000, badge « hors plage du curseur ») — pour reproduire les cas
+  extrêmes des DS sans toucher au code.
 - **Générateur « Étude complète »** : 1 clic → l'étude structurée façon DS corrigé
   (I Modélisation · II Temporel · III Précision · IV Routh · V Harmonique · VI Correcteur ·
   VII Synthèse), avec tracés « papier », mise à jour en direct des paramètres, impression PDF.
@@ -94,14 +104,16 @@ npx serve out      # prévisualisation locale du build
 ## Tests
 
 ```bash
-npm test           # 476 PASS / 0 FAIL
+npm test           # 566 PASS / 0 FAIL
 ```
 
-9 suites (`scripts/*-tests.ts`) : moteur (64), systèmes (41), scènes 3D (49), correcteurs
-(67), étude complète (70), TP (54), reproduction des annales (32), atelier identification
-(36), mode annales (63). Chaque valeur est recoupée avec les corrigés officiels du cours
-et des annales 2009-2026 (K critique antenne = 12 166, D% = 9 % à A = 312,5, D% = 4,6 % à
-m = 0,7, K(mφ = 45°) = 6,7, k > 6, ω₂ = 17,8 rad/s, …).
+10 suites (`scripts/*-tests.ts`) : moteur (100), systèmes (41), scènes 3D (49), scènes 2D
+(50), correcteurs (67), étude complète (74), TP (54), reproduction des annales (32), atelier
+identification (36), mode annales (63). Chaque valeur est recoupée avec les corrigés officiels
+du cours et des annales 2009-2026 (K critique antenne = 12 166, D% = 9 % à A = 312,5, D% = 4,6 %
+à m = 0,7, K(mφ = 45°) = 6,7, k > 6, ω₂ = 17,8 rad/s…), et avec la physique exacte (blocs F1-F5 :
+asymptotes 1 cassure par paire complexe, résonance K·Q, retard simulé en temporel, boucle
+fermée DDE — soufflerie k_crit = √(1+25ω_π²) ≈ 8,50).
 
 ## Déploiement gratuit
 
@@ -120,15 +132,16 @@ automatiquement par le workflow via `NEXT_BASE_PATH`).
 ```
 src/
 ├─ lib/
-│  ├─ engine/      # moteur math : complex, poly, tf, time, freq, routh, black, correcteur, errors
+│  ├─ engine/      # moteur math : complex, poly, tf, time, freq, loopsim, routh, black, correcteur, errors
 │  ├─ systems/      # les 8 systèmes : paramètres sourcés, presets, chaînes (types.ts = contrat)
 │  ├─ three/        # maquettes 3D : Scene3D (canvas commun) + 8 scènes + common (palette dark lab)
+│  ├─ twod/         # schémas 2D animés : 8 scènes Canvas pilotées par la FTBF exacte (retard DDE)
 │  ├─ etude.ts      # générateur d'étude complète (données pures, testables)
 │  ├─ tp.ts         # fascicules TP (valeurs attendues recalculées par le moteur)
 │  └─ studio.ts     # briques FTBO du cours + presets
 ├─ app/             # pages : accueil, labo, studio, systemes/[id], etude, tp/[id]
 └─ ...
-scripts/            # 9 suites de tests (npx tsx)
+scripts/            # 10 suites de tests (npx tsx)
 ```
 
 ## Crédits

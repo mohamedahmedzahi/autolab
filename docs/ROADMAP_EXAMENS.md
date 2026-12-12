@@ -3,8 +3,9 @@
 > Source : analyse des 14 sujets distincts / 16 événements d'examens INSAT IIA2
 > (Pr. Chatti), documents `Automatique_Continue_Exam_Analysis_2009-2026.pdf` et
 > `Automatique_Continue_Exam_Parameters.xlsx` (banque de 79 paramètres).
-> Créé le 2026-12-09 — mise à jour après chaque phase. Dernière màj : Phase 4 (mode
-> Annales & fiche « à mémoriser ») — les 7 recettes sont couvertes, les 4 phases livrées.
+> Créé le 2026-12-09 — mise à jour après chaque phase. Dernière màj : Phase 5 (revue
+> qualité F1-F5 : boucle fermée exacte avec retard DDE, schémas 2D, 8 systèmes, saisie
+> libre, Studio FTBO) — 566 tests / 0 FAIL.
 
 ## 0. Ce que les annales imposent (constats clés)
 
@@ -130,14 +131,60 @@ Apparu en 2016/2017/2018/2019/2026 ; la moitié de la partie B du DS 2026.*
 - **Presets Studio** : `id` stables + lien profond `/studio?preset=<id>&tab=<onglet>`
     (lu côté client, export statique) + preset n°9 « H = 50/(50+15p+p²) » (2009/2013).
 - **`scripts/annales-tests.ts`** (63 vérifications) : intégrité des 16 événements
-  (citations de pages, corrigés, presets, duplicatas, 1 seul phare/2014-docs), plan de
-  bataille (70+15+5 = 90), formules de la fiche re-calculées par le moteur, et chaque
-  valeur numérique des corrigés (marges 6,7/9,5/30 ; avance aT = 0,5, T = 0,05, a = 10,
-  ωc = 4,25 ; k > 6 par bissection ; 3ᵉ ordre k = ab/4 = 1 ; H50 ω₂ = 17,8, C ≈ 7,6 ;
-  Nyquist |G| = 0,8, mφ 6,6° → 36° avec Gr = 0,4 ; capsuleuse T₁ = 3,4 ms, T₂ = 0,10 ms,
-  Kv = 400 ; nacelle D% = 9,5 %) ⟹ suite totale **476 PASS / 0 FAIL**.
+    (citations de pages, corrigés, presets, duplicatas, 1 seul phare/2014-docs), plan de
+    bataille (70+15+5 = 90), formules de la fiche re-calculées par le moteur, et chaque
+    valeur numérique des corrigés (marges 6,7/9,5/30 ; avance aT = 0,5, T = 0,05, a = 10,
+    ωc = 4,25 ; k > 6 par bissection ; 3ᵉ ordre k = ab/4 = 1 ; H50 ω₂ = 17,8, C ≈ 7,6 ;
+    Nyquist |G| = 0,8, mφ 6,6° → 36° avec Gr = 0,4 ; capsuleuse T₁ = 3,4 ms, T₂ = 0,10 ms,
+    Kv = 400 ; nacelle D% = 9,5 %) ⟹ suite totale **476 PASS / 0 FAIL**.
 - **Correction au passage** : l'aide-mémoire Bode du Studio donnait |H(jωr)| = K/2m —
-  remplacé par la formule exacte K/(2m·√(1−m²)), confirmée par le moteur.
+    remplacé par la formule exacte K/(2m·√(1−m²)), confirmée par le moteur.
+
+## PHASE 5 — Revue qualité : F1-F5, boucle fermée exacte, 2D, 8 systèmes ✅ FAITE (2026-12-10 → 12-13)
+
+*Revue de l'ensemble du site après les 4 phases d'alignement examens. 5 correctifs moteur
+(F1-F5) + 3 demandes utilisateur : 8 systèmes, animation 2D par système, saisie libre.*
+
+- **F1 — Bode asymptotique : UNE cassure par paire complexe** : une brique quadratique
+  (pôles conjugués z, m < 1) compte pour UNE cassure à ωn à ±40 dB/déc (le conjugué
+  décrit la même brique) ; les racines réelles répétées gardent un événement chacune.
+  **Correctif d'ancrage au passage** : pour α ≥ 1 la droite |H| = K_eff/ω^α était ancrée
+  sur (w₀ref ; K_eff) au lieu de (ω = 1 ; K_eff) — elle partait 20α·log10(1/w₀ref) dB
+  trop bas (classe 1, cassure à 2 : −14 dB). Vérifié par le bloc F1 des engine-tests
+  (9 checks : comptage de cassures, pentes ±40, ancrages α = 0/1/2).
+- **F2 — Résonance exacte K·Q** : le pic de |T| vaut K/(2m√(1−m²)) = K·Q à
+  ω_r = ω₀√(1−2m²) — pill Bode du Studio et aide-mémoire alignés sur la formule exacte
+  (m ≥ 1/√2 ⟹ pas de résonance). Bloc F2 : 7 checks dont K = 5·Q et la frontière m = 1/√2.
+- **F3 — Retard simulé en temporel** : `simulateStep` trace le plateau de transport
+  [0, Tr] puis la dynamique (l'impulsionnelle = sa dérivée retardée, la rampe = son
+  intégrale). Bloc F3 : 8 checks (plateau exact, identité y(t) = y₀(t−Tr), pic K/τ,
+  rampe décalée de K·Tr, grille grossière sans NaN).
+- **F4 — Preset « chargé suivi » + titre** : le Studio devient **« Studio FTBO — analyse
+  complète d'une boucle ouverte »** (plus aucun « Studio 2D » nulle part, étude comprise) ;
+  le preset de l'annale se charge au démarrage via son lien profond.
+- **F5 — Boucle fermée EXACTE avec retard (le cœur de la revue)** : nouveau
+  `src/lib/engine/loopsim.ts` — le retard est **dans la boucle** (DDE : comparateur
+  retardé m(t) = E − z(t−Tr), RK4 + historique), plus le faux « ratio polynomial +
+  retard de sortie ». `closedLoopStepAuto(G)` : horizon automatique + stabilité sur
+  les données (les pôles polynomiaux ignorent le retard !). Branché partout : onglet
+  Temporel du Studio (impulsion = dérivée, rampe = intégrale), sim 3D, onglet 2D,
+  onglet Correcteur (métriques avant/après) et étude complète (pill « simulé en
+  temporel DANS la boucle », verdicts de stabilité, section VI avant/après).
+  **La soufflerie du DS 2018 retrouve sa physique** : k_crit = √(1+25ω_π²) ≈ **8,50**
+  (ω_π ≈ 1,69 rad/s, frontière de Nyquist vérifiée par bissection dans les tests) —
+  k = 8 stable, k = 9 instable, **k = 10 000 diverge visiblement** (l'ancien modèle
+  restait désespérément plat). Bloc F5 : 12 checks.
+- **8 systèmes fil rouge** : la soufflerie (retard de transport) et la capsuleuse
+  (3ᵉ ordre sur-corrigé) sont deux systèmes distincts — 8 pages, 8 chaînes, 8 presets.
+- **Onglet « 2D ▶ » sur les 8 systèmes** : bibliothèque `src/lib/twod/` — 8 scènes
+  Canvas (veine de soufflerie animée par la DDE, capsuleuse, panneau solaire,
+  antenne, radar, MCC, navire, avion) pilotées par la même FTBF exacte que la 3D
+  (`scripts/scene2d-tests.ts`, 50 checks).
+- **Saisie libre des paramètres** : chaque glissière accepte une saisie directe même
+  hors plage (ex. k = 10 000) avec badge « hors plage du curseur — saisie directe ».
+- **Tests** : suite totale **566 PASS / 0 FAIL** (moteur 64 → 100 avec les blocs F1/F2/F3/F5 ;
+  étude complète 70 → 74 — nouvelle pill DDE, plateau Tr, convergence k/(1+k), k = 10 000
+  instable ; + 50 scènes 2D). Construction statique vérifiée (`next build` + `tsc --noEmit`).
 
 ## Suivi
 
@@ -147,3 +194,4 @@ Apparu en 2016/2017/2018/2019/2026 ; la moitié de la partie B du DS 2026.*
 | 2 — Solveur K + avance guidée | ✅ terminée | 377 PASS / 0 FAIL (dont 32 annales) | 2026-12-09 |
 | 3 — Atelier identification Bode | ✅ terminée | 413 PASS / 0 FAIL (dont 36 identification) | 2026-12-09 |
 | 4 — Mode annales + fiche | ✅ terminée | 476 PASS / 0 FAIL (dont 63 annales) | 2026-12-09 |
+| 5 — Revue qualité F1-F5, 2D, 8 systèmes | ✅ terminée | 566 PASS / 0 FAIL (dont 50 scènes 2D, moteur 100) | 2026-12-13 |
