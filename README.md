@@ -8,6 +8,8 @@
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fmohamedahmedzahi-ai%2Fautolab)
 
+[![Déploiement GitHub Pages](https://github.com/mohamedahmedzahi-ai/autolab/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/mohamedahmedzahi-ai/autolab/actions/workflows/deploy-pages.yml)
+
 [Démo GitHub Pages](https://mohamedahmedzahi-ai.github.io/autolab/) · [Démarrage rapide](#démarrage-rapide) · [Déploiement](#déploiement-gratuit)
 
 </div>
