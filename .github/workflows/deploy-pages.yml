@@ -29,6 +29,9 @@ jobs:
       - name: Installation des dépendances
         run: npm install
 
+      - name: Tests (10 suites du moteur et des scènes)
+        run: npm test
+
       - name: Export statique (avec basePath /autolab pour le site projet)
         run: npm run build
         env:
