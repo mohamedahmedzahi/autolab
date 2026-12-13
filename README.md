@@ -6,11 +6,11 @@
 
 `Next.js 16` · `React 19` · `TypeScript` · `Three.js` · moteur mathématique **sans dépendance** · **566 tests ✔**
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fmohamedahmedzahi-ai%2Fautolab)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fmohamedahmedzahi%2Fautolab)
 
-[![Déploiement GitHub Pages](https://github.com/mohamedahmedzahi-ai/autolab/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/mohamedahmedzahi-ai/autolab/actions/workflows/deploy-pages.yml)
+[![Déploiement GitHub Pages](https://github.com/mohamedahmedzahi/autolab/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/mohamedahmedzahi/autolab/actions/workflows/deploy-pages.yml)
 
-[Démo GitHub Pages](https://mohamedahmedzahi-ai.github.io/autolab/) · [Démarrage rapide](#démarrage-rapide) · [Déploiement](#déploiement-gratuit)
+[Démo GitHub Pages](https://mohamedahmedzahi.github.io/autolab/) · [Démarrage rapide](#démarrage-rapide) · [Déploiement](#déploiement-gratuit)
 
 </div>
 
@@ -90,7 +90,7 @@ les annales est explicitement marqué « scénario pédagogique » dans l'interf
 ## Démarrage rapide
 
 ```bash
-git clone https://github.com/mohamedahmedzahi-ai/autolab.git
+git clone https://github.com/mohamedahmedzahi/autolab.git
 cd autolab
 npm install
 npm run dev        # http://localhost:3000
